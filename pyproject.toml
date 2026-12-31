@@ -1,0 +1,16 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "onesell-checkout-sberbank"
+version = "0.1.0"
+description = "Sberbank checkout-adapter/v1 isolated Russian acquiring rehearsal"
+requires-python = ">=3.11"
+dependencies = ["httpx>=0.27,<1"]
+
+[project.entry-points."onesell.checkout.payment.v1"]
+sberbank = "onesell_checkout_sberbank:factory"
+
+[tool.setuptools.packages.find]
+where = ["src"]

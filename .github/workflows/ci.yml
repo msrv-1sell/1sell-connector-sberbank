@@ -1,0 +1,42 @@
+name: Synthetic checkout adapter CI
+
+on: [push, pull_request]
+
+permissions:
+  contents: read
+
+jobs:
+  installed-wheel:
+    runs-on: ubuntu-24.04
+    env:
+      PIP_DISABLE_PIP_VERSION_CHECK: '1'
+      SOURCE_DATE_EPOCH: '1798675200'
+      PYTHONHASHSEED: '0'
+      WHEEL_NAME: onesell_checkout_sberbank-0.1.0-py3-none-any.whl
+      WHEEL_SHA256: a7ffa42969e2be0b62d0f16609f51ddfe7000dd5fda29a819cd4b8b2a7f87370
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        with:
+          python-version: '3.11'
+      - run: python -m pip install setuptools==79.0.1 pytest==9.2.0 httpx==0.28.1
+      - name: Build and verify the installed wheel offline
+        run: |
+          umask 077
+          source="$RUNNER_TEMP/adapter-src"
+          mkdir "$source"
+          git archive HEAD pyproject.toml src | tar -xf - -C "$source"
+          find "$source" -type f -exec chmod 600 {} +
+          export PIP_NO_INDEX=1
+          python -m pip wheel --no-build-isolation --no-index --no-deps -w "$RUNNER_TEMP/wheels" "$source"
+          printf '%s  %s\n' "$WHEEL_SHA256" "$RUNNER_TEMP/wheels/$WHEEL_NAME" | sha256sum --strict -c -
+          python -m pip install --no-index --no-deps "$RUNNER_TEMP/wheels/$WHEEL_NAME"
+          python -m pip check
+          python=$(command -v python)
+          sudo -n unshare --net -- bash -euc '
+            ip link set lo up
+            exec setpriv --reuid "$1" --regid "$2" --clear-groups \
+              env PYTHONPATH="$3/tests" "$4" -m pytest -q --import-mode=importlib tests
+          ' -- "$(id -u)" "$(id -g)" "$PWD" "$python"
