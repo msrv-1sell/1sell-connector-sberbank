@@ -2,7 +2,7 @@
 
 [Русский](README.ru.md)
 
-Russian card acquiring through the partner gateway API and `checkout-adapter/v1`. Install the trusted wheel and pin `payment:sberbank@0.1.0` for the synthetic shop. The profile uses a test merchant login and password. The adapter only uses a loopback gateway when `ONESELL_SBERBANK_REHEARSAL=1`. The two independent simulator accounts use disposable SQLite data and make no external calls.
+Russian card acquiring through the partner gateway API and `checkout-adapter/v1`. Install the trusted wheel and pin `payment:sberbank@0.1.1` for the synthetic shop. The profile uses a test merchant login and password. The adapter only uses a loopback gateway when `ONESELL_SBERBANK_REHEARSAL=1`. The two independent simulator accounts use disposable SQLite data and make no external calls.
 
 The registration returns an HTTPS bank form link bound to its order UUID. A later check validates the merchant order reference, bank order UUID, card method and original amount. Missing registration responses are read by merchant order number. A full or partial refund requires a confirmed card payment. A synchronous success is checked against the exact amount transition. The client never repeats a refund after a missing response. Reconciliation remains pending when the bank's aggregate does not identify a specific intent.
 

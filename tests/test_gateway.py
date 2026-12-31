@@ -14,7 +14,7 @@ from simulator import PORT, Store
 
 def wheel():
     (entry,) = entry_points(group="onesell.checkout.payment.v1", name="sberbank")
-    assert entry.dist.version == "0.1.0"
+    assert entry.dist.version == "0.1.1"
     return entry.load()()
 
 
@@ -160,3 +160,35 @@ def test_refund_commit_then_restart_never_reissues_write(rehearsal, tmp_path):
         with pytest.raises(ValueError, match="payment_profile_invalid"):
             wheel().lookup_refund({**profile(), "currency": "USD"}, operation)
         assert db.count("refund.do") == db.count("refund-committed") == 1
+
+
+def test_reversed_observation_blocks_refund_before_money_write(rehearsal, tmp_path):
+    with authority(tmp_path / "before-reversed.sqlite") as db:
+        request = payment()
+        started = rehearsal.start_payment(profile(), request)
+        db.phase("synthetic-sber-a", started["external_id"], 2)
+        db.switch("before-reversed")
+        operation = refund(request, started["external_id"], 10000)
+        assert rehearsal.start_refund(profile(), operation)["status"] == "unknown"
+        assert db.count("refund.do") == 0
+
+
+def test_declined_observation_does_not_confirm_refund_after_positive_delta(rehearsal, tmp_path):
+    with authority(tmp_path / "after-declined.sqlite") as db:
+        request = payment()
+        started = rehearsal.start_payment(profile(), request)
+        db.phase("synthetic-sber-a", started["external_id"], 2)
+        db.switch("after-declined")
+        operation = refund(request, started["external_id"], 10000)
+        assert rehearsal.start_refund(profile(), operation)["status"] == "unknown"
+        assert rehearsal.lookup_refund(profile(), operation)["status"] == "unknown"
+        assert db.count("refund.do") == db.count("refund-committed") == 1
+
+
+@pytest.mark.parametrize("flag", ["register-false", "register-zero-float"])
+def test_error_code_requires_integer_zero_or_the_exact_text_zero(rehearsal, tmp_path, flag):
+    with authority(tmp_path / "bad-error-code.sqlite") as db:
+        db.switch(flag)
+        result = rehearsal.start_payment(profile(), payment())
+        assert result["status"] == "unknown" and "redirect_url" not in result
+        assert db.count("payment-committed") == 1

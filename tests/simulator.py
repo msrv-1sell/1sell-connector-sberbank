@@ -49,8 +49,11 @@ class Store:
             database.execute("BEGIN IMMEDIATE")
             return action(database)
 
+    def switch(self, name):
+        self.update(lambda db: db.execute("INSERT OR REPLACE INTO switches VALUES (?)", (name,)))
+
     def drop_after_commit(self, method):
-        self.update(lambda db: db.execute("INSERT OR REPLACE INTO switches VALUES (?)", (method,)))
+        self.switch(method)
 
     def count(self, method):
         with sqlite3.connect(self.path) as db:
@@ -71,6 +74,10 @@ def bump(db, key):
     db.execute("INSERT INTO counters VALUES (?,1) ON CONFLICT(name) DO UPDATE SET value=value+1", (key,))
 
 
+def _flag(db, name):
+    return db.execute("SELECT 1 FROM switches WHERE name=?", (name,)).fetchone() is not None
+
+
 def _register(db, user, body, key):
     require(set(body) == {"amount", "currency", "orderNumber", "returnUrl", "failUrl"})
     require(body["currency"] == "643" and body["orderNumber"] == key)
@@ -81,7 +88,12 @@ def _register(db, user, body, key):
                (user, identity, body["orderNumber"], body["amount"]))
     bump(db, "payment-committed")
     link = f"https://ecomtest.sberbank.ru/payment/merchants/synthetic/payment_ru.html?mdOrder={identity}"
-    return {"errorCode": "0", "orderId": identity, "formUrl": link}
+    code = "0"
+    if _flag(db, "register-false"):
+        code = False
+    if _flag(db, "register-zero-float"):
+        code = 0.0
+    return {"errorCode": code, "orderId": identity, "formUrl": link}
 
 
 def _lookup(db, user, query):
@@ -91,13 +103,18 @@ def _lookup(db, user, query):
     else:
         row = db.execute("SELECT * FROM orders WHERE user=? AND number=?", (user, query["orderNumber"])).fetchone()
     require(row is not None)
+    payment_state = "DEPOSITED" if row["status"] == 2 else "REFUNDED"
+    if _flag(db, "before-reversed") and row["refunded"] == 0:
+        payment_state = "REVERSED"
+    if _flag(db, "after-declined") and row["refunded"] > 0:
+        payment_state = "DECLINED"
     return {
         "errorCode": "0", "orderNumber": row["number"], "orderStatus": row["status"],
         "currency": "643", "amount": row["amount"], "attributes": [{"name": "mdOrder", "value": row["id"]}],
         "cardAuthInfo": {"paymentWay": row["way"]},
         "paymentAmountInfo": {"approvedAmount": row["paid"], "depositedAmount": row["paid"],
                               "refundedAmount": row["refunded"],
-                              "paymentState": "DEPOSITED" if row["status"] == 2 else "REFUNDED"},
+                              "paymentState": payment_state},
     }
 
 

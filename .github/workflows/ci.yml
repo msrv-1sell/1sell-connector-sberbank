@@ -12,8 +12,8 @@ jobs:
       PIP_DISABLE_PIP_VERSION_CHECK: '1'
       SOURCE_DATE_EPOCH: '1798675200'
       PYTHONHASHSEED: '0'
-      WHEEL_NAME: onesell_checkout_sberbank-0.1.0-py3-none-any.whl
-      WHEEL_SHA256: a7ffa42969e2be0b62d0f16609f51ddfe7000dd5fda29a819cd4b8b2a7f87370
+      WHEEL_NAME: onesell_checkout_sberbank-0.1.1-py3-none-any.whl
+      WHEEL_SHA256: e70816062f589cf0ff5dabef6bcd13eb65f1652924dd727ce0a6b01123c6bc0e
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:

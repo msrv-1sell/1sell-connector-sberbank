@@ -72,7 +72,7 @@ def _result(request, status="unknown", *, external=None, url=None):
 class SberbankCheckout:
     def manifest(self):
         return {
-            "contract": "checkout-adapter/v1", "kind": "payment", "adapter_id": "sberbank", "adapter_version": "0.1.0",
+            "contract": "checkout-adapter/v1", "kind": "payment", "adapter_id": "sberbank", "adapter_version": "0.1.1",
             "title": "Сбер", "mode": "test", "countries": ["RU"], "currencies": ["RUB"],
             "methods": [{"id": "card", "title": "Банковская карта"}],
             "capabilities": ["payment.minor-units", "payment.start", "payment.lookup",
@@ -104,7 +104,8 @@ class SberbankCheckout:
             response = client.post(method, json={**auth, **data}, headers=headers)
             response.raise_for_status()
             result = response.json()
-        if not isinstance(result, dict) or result.get("errorCode") not in {"0", 0}:
+        code = result.get("errorCode") if isinstance(result, dict) else None
+        if not (code == "0" or type(code) is int and code == 0):
             raise ValueError("payment_provider_response_unconfirmed")
         return result
 
@@ -171,10 +172,15 @@ class SberbankCheckout:
     def _refunded(provider, gross):
         amounts = provider["paymentAmountInfo"]
         refund = amounts.get("refundedAmount")
-        if (provider["cardAuthInfo"].get("paymentWay") != "CARD"
-                or type(provider.get("orderStatus")) is not int or provider["orderStatus"] not in {2, 4}
+        order_status = provider.get("orderStatus")
+        if (provider["cardAuthInfo"].get("paymentWay") != "CARD" or type(order_status) is not int
                 or type(amounts.get("depositedAmount")) is not int or amounts["depositedAmount"] != gross
                 or type(refund) is not int or not 0 <= refund <= gross):
+            raise ValueError("refund_provider_unconfirmed")
+        payment_state = amounts.get("paymentState")
+        deposited = order_status == 2 and payment_state == "DEPOSITED" and refund < gross
+        refunded = order_status == 4 and payment_state == "REFUNDED" and refund > 0
+        if not (deposited or refunded):
             raise ValueError("refund_provider_unconfirmed")
         return refund
 
