@@ -13,7 +13,7 @@ jobs:
       SOURCE_DATE_EPOCH: '1798675200'
       PYTHONHASHSEED: '0'
       WHEEL_NAME: onesell_checkout_sberbank-0.1.1-py3-none-any.whl
-      WHEEL_SHA256: e70816062f589cf0ff5dabef6bcd13eb65f1652924dd727ce0a6b01123c6bc0e
+      WHEEL_SHA256: 7a0344a26a019e70ebebff87ee7aa6e37a252965685b9a38fa4cc83b8cc1a90e
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
@@ -27,7 +27,7 @@ jobs:
           umask 077
           source="$RUNNER_TEMP/adapter-src"
           mkdir "$source"
-          git archive HEAD pyproject.toml src | tar -xf - -C "$source"
+          git archive HEAD LICENSE pyproject.toml src | tar -xf - -C "$source"
           find "$source" -type f -exec chmod 600 {} +
           export PIP_NO_INDEX=1
           python -m pip wheel --no-build-isolation --no-index --no-deps -w "$RUNNER_TEMP/wheels" "$source"

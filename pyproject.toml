@@ -3,6 +3,8 @@ requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
+license = "MIT"
+license-files = ["LICENSE"]
 name = "onesell-checkout-sberbank"
 version = "0.1.1"
 description = "Sberbank checkout-adapter/v1 isolated Russian acquiring rehearsal"
